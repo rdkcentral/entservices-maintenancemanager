@@ -20,11 +20,18 @@ using namespace WPEFramework;
 #define MAINTENANCEMANAGER_CALLSIGN  _T("org.rdk.MaintenanceManager")
 #define MAINTENANCEMANAGERL2TEST_CALLSIGN _T("L2tests.1")
 
+/* WhoAmI delays MAINTENANCE_STARTED until AuthService and knowWhoAmI() finish.
+ * Poll for that status. 60s covers the AuthService and SecManager retries. */
+#define WHOAMI_GATE_TIMEOUT_SEC 60
+
 
 
 class MaintenanceManagerTest : public L2TestMocks {
 protected:
     virtual ~MaintenanceManagerTest() override;
+    /* Fills results from the poll that first sees MAINTENANCE_STARTED.
+     * Returns false when the gate does not publish that status in time. */
+    bool waitForMaintenanceStarted(JsonObject &results, uint32_t &status, std::string &lastStatus);
 
 public:
     MaintenanceManagerTest();
@@ -67,6 +74,27 @@ MaintenanceManagerTest::~MaintenanceManagerTest() {
     status = DeactivateService("org.rdk.MaintenanceManager");
 }
 
+bool MaintenanceManagerTest::waitForMaintenanceStarted(JsonObject &results, uint32_t &status, std::string &lastStatus)
+{
+    JsonObject params;
+    lastStatus = "unavailable";
+    status = Core::ERROR_GENERAL;
+    for (int elapsed = 0; elapsed < WHOAMI_GATE_TIMEOUT_SEC; ++elapsed)
+    {
+        status = InvokeServiceMethod("org.rdk.MaintenanceManager", "getMaintenanceActivityStatus", params, results);
+        if (status == Core::ERROR_NONE)
+        {
+            lastStatus = results["maintenanceStatus"].String();
+            if (lastStatus == "MAINTENANCE_STARTED")
+            {
+                return true;
+            }
+        }
+        sleep(1);
+    }
+    return false;
+}
+
 TEST_F(MaintenanceManagerTest,Unsolicited_Maintenance)
 {
     uint32_t status = Core::ERROR_GENERAL;
@@ -74,9 +102,10 @@ TEST_F(MaintenanceManagerTest,Unsolicited_Maintenance)
     JsonObject results,results1;
     params["maintenanceMode"] = "BACKGROUND";
     params["optOut"] = "IGNORE_UPDATE";
-    sleep(60);
-    
-    status = InvokeServiceMethod("org.rdk.MaintenanceManager","getMaintenanceActivityStatus",params1, results1);
+    std::string lastStatus;
+    ASSERT_TRUE(waitForMaintenanceStarted(results1, status, lastStatus))
+        << "WhoAmI gate did not publish MAINTENANCE_STARTED within " << WHOAMI_GATE_TIMEOUT_SEC
+        << "s, last status=" << lastStatus;
     ASSERT_EQ(results1["maintenanceStatus"].String(), "MAINTENANCE_STARTED");
     ASSERT_EQ(results1["isRebootPending"].Boolean(), false);
     ASSERT_EQ(results1["success"].Boolean(), true);
@@ -141,8 +170,10 @@ TEST_F(MaintenanceManagerTest,getMaintenanceActivityStatus)
     uint32_t status = Core::ERROR_GENERAL;
     JsonObject params1;
     JsonObject results1;
-    sleep(60);
-    status = InvokeServiceMethod("org.rdk.MaintenanceManager","getMaintenanceActivityStatus",params1, results1);
+    std::string lastStatus;
+    ASSERT_TRUE(waitForMaintenanceStarted(results1, status, lastStatus))
+        << "WhoAmI gate did not publish MAINTENANCE_STARTED within " << WHOAMI_GATE_TIMEOUT_SEC
+        << "s, last status=" << lastStatus;
     ASSERT_EQ(results1["maintenanceStatus"].String(), "MAINTENANCE_STARTED");
     ASSERT_EQ(status, Core::ERROR_NONE);
 }
@@ -173,10 +204,16 @@ TEST_F(MaintenanceManagerTest,setMaintenanceMode_json_rpc)
 TEST_F(MaintenanceManagerTest, startMaintenance_active_maintenance)
 {
     JsonObject  params1, results1;
-    uint32_t status = InvokeServiceMethod("org.rdk.MaintenanceManager", "startMaintenance", params1, results1);
+    uint32_t status = Core::ERROR_GENERAL;
+    std::string lastStatus;
+    ASSERT_TRUE(waitForMaintenanceStarted(results1, status, lastStatus))
+        << "WhoAmI gate did not publish MAINTENANCE_STARTED within " << WHOAMI_GATE_TIMEOUT_SEC
+        << "s, last status=" << lastStatus;
+
+    status = InvokeServiceMethod("org.rdk.MaintenanceManager", "startMaintenance", params1, results1);
     ASSERT_EQ(status, Core::ERROR_GENERAL);
     ASSERT_EQ(results1["success"].Boolean(), false);
-    
+
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","getMaintenanceActivityStatus",params1, results1);
     ASSERT_EQ(results1["maintenanceStatus"].String(), "MAINTENANCE_STARTED");
     ASSERT_EQ(results1["isRebootPending"].Boolean(), false);
@@ -187,7 +224,10 @@ TEST_F(MaintenanceManagerTest, Solicited_maintenance)
 {
     uint32_t status = Core::ERROR_GENERAL;
     JsonObject params1, results1;
-    sleep(20);
+    std::string lastStatus;
+    ASSERT_TRUE(waitForMaintenanceStarted(results1, status, lastStatus))
+        << "WhoAmI gate did not publish MAINTENANCE_STARTED within " << WHOAMI_GATE_TIMEOUT_SEC
+        << "s, last status=" << lastStatus;
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","stopMaintenance",params1, results1);
     ASSERT_EQ(results1["success"].Boolean(), true);
     ASSERT_EQ(status, Core::ERROR_NONE);
