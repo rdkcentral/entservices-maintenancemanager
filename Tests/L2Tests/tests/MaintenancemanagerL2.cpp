@@ -130,10 +130,11 @@ TEST_F(MaintenanceManagerTest,Unsolicited_Maintenance)
     ASSERT_EQ(status, Core::ERROR_NONE);
     ASSERT_EQ(results1["success"].Boolean(), true);
 
-    // stopMaintenance on an inactive Maintenance
+    // stopMaintenance on an inactive Maintenance. The RPC status stays ERROR_NONE;
+    // the rejection is success=false.
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","stopMaintenance",params1, results1);
     ASSERT_EQ(results1["success"].Boolean(), false);
-    ASSERT_EQ(status, Core::ERROR_GENERAL);
+    ASSERT_EQ(status, Core::ERROR_NONE);
 }
 // getMaintenanceStartTime jsonRPC returns Start Time
 TEST_F(MaintenanceManagerTest, getMaintenanceStartTime_json_rpc)
@@ -211,7 +212,8 @@ TEST_F(MaintenanceManagerTest, startMaintenance_active_maintenance)
         << "s, last status=" << lastStatus;
 
     status = InvokeServiceMethod("org.rdk.MaintenanceManager", "startMaintenance", params1, results1);
-    ASSERT_EQ(status, Core::ERROR_GENERAL);
+    /* Rejected because a cycle is already STARTED. RPC status stays ERROR_NONE. */
+    ASSERT_EQ(status, Core::ERROR_NONE);
     ASSERT_EQ(results1["success"].Boolean(), false);
 
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","getMaintenanceActivityStatus",params1, results1);
