@@ -23,6 +23,7 @@ set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(${NAMESPACE}Plugins REQUIRED)
+find_package(${NAMESPACE}Helpers CONFIG REQUIRED)
 
 set (TEST_SRC
     tests/test_UtilsFile.cpp
@@ -30,6 +31,7 @@ set (TEST_SRC
 
 set (TEST_LIB
     ${NAMESPACE}Plugins::${NAMESPACE}Plugins
+    ${NAMESPACE}::${NAMESPACE}Helpers
 )
 
 set (TEST_INC ../../helpers)
@@ -122,7 +124,6 @@ target_include_directories(${MODULE_NAME}
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
         $<INSTALL_INTERFACE:include>
         ${PROJECT_SOURCE_DIR}/../entservices-testframework/Tests/mocks
-        ${PROJECT_SOURCE_DIR}/../entservices-testframework/Tests/mocks/devicesettings
         ${PROJECT_SOURCE_DIR}/../entservices-testframework/Tests/mocks/thunder
         ${PROJECT_SOURCE_DIR}/../Thunder/Source/plugins
         )
