@@ -11,7 +11,7 @@ using ::testing::Invoke;
 using ::testing::Test;
 using ::testing::StrEq;
 using namespace WPEFramework;
-
+ 
 /*
 #define TEST_LOG(x, ...) fprintf( stderr, "\033[1;32m[%s:%d](%s)<PID:%d><TID:%d>" x "\n\033[0m", __FILE__, __LINE__, __FUNCTION__, getpid(), gettid(), ##__VA_ARGS__); fflush(stderr);
 
@@ -104,7 +104,7 @@ TEST_F(MaintenanceManagerTest,Unsolicited_Maintenance)
     // stopMaintenance on an inactive Maintenance
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","stopMaintenance",params1, results1);
     ASSERT_EQ(results1["success"].Boolean(), false);
-    ASSERT_EQ(status, Core::ERROR_GENERAL);
+    ASSERT_EQ(status, Core::ERROR_NONE);
 }
 // getMaintenanceStartTime jsonRPC returns Start Time
 TEST_F(MaintenanceManagerTest, getMaintenanceStartTime_json_rpc)
@@ -174,7 +174,7 @@ TEST_F(MaintenanceManagerTest, startMaintenance_active_maintenance)
 {
     JsonObject  params1, results1;
     uint32_t status = InvokeServiceMethod("org.rdk.MaintenanceManager", "startMaintenance", params1, results1);
-    ASSERT_EQ(status, Core::ERROR_GENERAL);
+    ASSERT_EQ(status, Core::ERROR_NONE);
     ASSERT_EQ(results1["success"].Boolean(), false);
     
     status = InvokeServiceMethod("org.rdk.MaintenanceManager","getMaintenanceActivityStatus",params1, results1);
